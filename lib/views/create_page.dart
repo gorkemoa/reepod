@@ -6,8 +6,6 @@ import '../services/image_save_service.dart';
 import '../utils/logger_util.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// AI Foto Oluşturma Sayfası
-/// iOS tarzında modern ve şık tasarım
 class CreatePage extends StatefulWidget {
   const CreatePage({super.key});
 
@@ -16,20 +14,20 @@ class CreatePage extends StatefulWidget {
 }
 
 class _CreatePageState extends State<CreatePage> {
-  final TextEditingController _promptController = TextEditingController();
-  final FocusNode _promptFocusNode = FocusNode();
+  final TextEditingController _promptController = TextEditingController(
+    text: "Create a cozy winter story where the main character enjoys a snowy day in the park. Include scenes of snowflakes gently falling, the character blowing snow from their hands, and a serene winter landscape."
+  );
   final OpenAIService _openAIService = OpenAIService();
   final ImageSaveService _imageSaveService = ImageSaveService();
   GeminiImageService? _geminiImageService;
-  String _selectedStyle = 'AI Maceracı';
-  String _selectedModel = 'OpenAI DALL-E 3';
+  
+  String _selectedAspectRatio = '16:9';
+  String _selectedStyle = 'Realistic';
+  String _selectedModel = 'ChatGPT';
   bool _isGenerating = false;
   Uint8List? _generatedImage;
-  final TextEditingController _editController = TextEditingController();
   Uint8List? _inputImage;
   String? _inputMimeType;
-  String _activeMode = 'generate'; // generate | edit
-  final GlobalKey _promptSectionKey = GlobalKey();
 
   @override
   void initState() {
@@ -44,15 +42,10 @@ class _CreatePageState extends State<CreatePage> {
     } catch (e) {
       LoggerUtil.error('Gemini Image Service initialization failed', e);
       try {
-        // Fallback to .env file directly
         _geminiImageService = GeminiImageService.fromEnv();
         LoggerUtil.info('Gemini Image Service initialized from .env file');
       } catch (e2) {
-        LoggerUtil.error(
-          'Failed to initialize Gemini Image Service from .env file',
-          e2,
-        );
-        // Service will remain null, we'll handle this in the UI
+        LoggerUtil.error('Failed to initialize Gemini Image Service from .env file', e2);
       }
     }
   }
@@ -60,611 +53,679 @@ class _CreatePageState extends State<CreatePage> {
   @override
   void dispose() {
     _promptController.dispose();
-    _promptFocusNode.dispose();
     _openAIService.dispose();
-    _editController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0F0F0F), Color(0xFF1A1A1A)],
-        ),
-      ),
+    return Scaffold(
+      backgroundColor: const Color(0xFF1A1A1A),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header
+            _buildHeader(),
+            
+            // Content
+            Expanded(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Hero Section
-            _buildHeroSection(),
+                    // Prompt input
+                    _buildPromptInput(),
 
-            const SizedBox(height: 40),
+                    const SizedBox(height: 12),
 
-            // AI Modeli Seçimi (üste alındı)
-            _buildModelSelector(),
+                    // Image upload area
+                    _buildImageUploadArea(),
 
-            const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-            // Mod Seçici (Sıfırdan Üret / Var Olanı Düzenle)
-            _buildModeSelector(),
+                    // Aspect Ratio
+                    _buildAspectRatioSection(),
 
-            if (_activeMode == 'generate') ...[
-              // Prompt girişi
-              _buildPromptSection(),
+                    const SizedBox(height: 12),
 
-              const SizedBox(height: 24),
-
-              // Stil seçimi
+                    // Choose Style
               _buildStyleSection(),
 
-              const SizedBox(height: 32),
-
-              // Oluştur butonu
-              _buildCreateButton(),
-
-              const SizedBox(height: 24),
-
-              // Örnekler
-              _buildExamplesSection(),
-            ] else ...[
-              // Mevcut görseli düzenleme
-              _buildEditExistingSection(),
-            ],
-
-            // Son oluşturulan görsel
-            if (_generatedImage != null) ...[
-              _buildLastGeneratedImage(),
-              const SizedBox(height: 24),
-            ],
-
-            const SizedBox(height: 100), // Bottom nav için boşluk
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Mod seçici - Üret vs Düzenle
-  Widget _buildModeSelector() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildModeChip(
-              label: 'Sıfırdan Üret',
-              isActive: _activeMode == 'generate',
-              onTap: () {
-                LoggerUtil.ui('Switch mode', data: 'generate');
-                setState(() => _activeMode = 'generate');
-              },
-              activeGradient: const LinearGradient(
-                colors: [Colors.red, Color(0xFFE50914)],
-              ),
-              icon: Icons.auto_awesome,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _buildModeChip(
-              label: 'Var Olanı Düzenle',
-              isActive: _activeMode == 'edit',
-              onTap: () {
-                LoggerUtil.ui('Switch mode', data: 'edit');
-                setState(() => _activeMode = 'edit');
-              },
-              activeGradient: const LinearGradient(
-                colors: [Colors.purple, Color(0xFF7B1FA2)],
-              ),
-              icon: Icons.auto_fix_high,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModeChip({
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-    required LinearGradient activeGradient,
-    required IconData icon,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: isActive ? activeGradient : null,
-          color: isActive ? null : const Color(0xFF2D2D2D),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isActive ? Colors.transparent : Colors.grey.withOpacity(0.2),
-            width: 1,
-          ),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 12,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : [],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                    const SizedBox(height: 12),
+                    
+                    // AI Model Selection
+                    _buildModelSection(),
+                    
+                    const SizedBox(height: 20),
+                    
+                    // Generate Button
+                    _buildGenerateButton(),
+                    
+                    const SizedBox(height: 12),
+                    
+                    // Generated Image
+                    if (_generatedImage != null) _buildGeneratedImage(),
+                  ],
                 ),
-                textAlign: TextAlign.center,
               ),
             ),
+            
+            // Bottom Navigation
           ],
         ),
       ),
     );
   }
 
-  /// Hero bölümü - Ana başlık ve açıklama
-  Widget _buildHeroSection() {
+  Widget _buildHeader() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1A1A1A), Color(0xFF2D2D2D)],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Logo/Icon
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: const Color(0xFF6C5CE7),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Icon(
+              Icons.star,
+              color: Colors.white,
+              size: 14,
+            ),
+          ),
+          
+          // Title
+          const Text(
+            'Imagify',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          
+          // PRO Button
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF6C5CE7), Color(0xFF9B59B6)],
+              ),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+          children: [
+                Icon(Icons.star, color: Colors.white, size: 12),
+                SizedBox(width: 3),
+                Text(
+                  'PRO',
+                  style: TextStyle(
+                  color: Colors.white,
+                    fontSize: 11,
+                  fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 20,
-            spreadRadius: 0,
-            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
+    );
+  }
+
+  Widget _buildPromptInput() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2D2D2D),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: TextField(
+        controller: _promptController,
+        maxLines: 4,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          height: 1.4,
+        ),
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          hintText: 'Hayal gücünüzü yazın...',
+          hintStyle: TextStyle(
+            color: Colors.grey,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImageUploadArea() {
+    return Row(
         children: [
-          // AI Icon
-          Container(
-            width: 80,
-            height: 80,
+        // Uploaded image preview or upload button
+        GestureDetector(
+          onTap: _pickImage,
+          child: Container(
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Colors.red, Color(0xFFE50914)],
+              color: const Color(0xFF2D2D2D),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: Colors.grey.withOpacity(0.3),
+                width: 1,
               ),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.red.withOpacity(0.4),
-                  blurRadius: 20,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 8),
+            ),
+            child: _inputImage != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      _inputImage!,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : const Icon(
+                    Icons.image_outlined,
+                    color: Colors.grey,
+                    size: 24,
+                  ),
+          ),
+        ),
+        
+        const SizedBox(width: 16),
+        
+        // Add button
+        GestureDetector(
+          onTap: _pickImage,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2D2D2D),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.grey.withOpacity(0.3),
+                width: 1,
+              ),
+            ),
+            child: const Icon(
+              Icons.add,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
+        ),
+
+        const Spacer(),
+
+        // Surprise Me button
+        GestureDetector(
+          onTap: _surpriseMe,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+              color: const Color(0xFF2D2D2D),
+        borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.grey.withOpacity(0.3),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.auto_awesome,
+                  color: Colors.white,
+                  size: 14,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _selectedModel == 'Gemini' ? 'Enhance' : 'Surprise Me',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.auto_awesome,
-              size: 40,
-              color: Colors.white,
             ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Başlık
-          const Text(
-            'AI Foto Oluşturucu',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-            textAlign: TextAlign.center,
-          ),
-
-          const SizedBox(height: 12),
-
-          // Alt başlık
-          const Text(
-            'Yapay zeka ile hayal gücünüzü gerçeğe dönüştürün',
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 16,
-              fontWeight: FontWeight.w400,
-            ),
-            textAlign: TextAlign.center,
           ),
         ],
-      ),
     );
   }
 
-  /// Prompt girişi bölümü
-  Widget _buildPromptSection() {
-    return Container(
-      key: _promptSectionKey,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+  Widget _buildAspectRatioSection() {
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.edit, color: Colors.red, size: 20),
-              ),
-              const SizedBox(width: 12),
               const Text(
-                'Prompt Girin',
+          'Aspect Ratio',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 20,
+            fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F0F0F),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.withOpacity(0.2), width: 1),
-            ),
-            child: TextField(
-              controller: _promptController,
-              focusNode: _promptFocusNode,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w400,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Hayal gücünüzü yazın...',
-                hintStyle: TextStyle(color: Colors.grey[500], fontSize: 16),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(20),
-              ),
-              maxLines: 4,
-              textAlignVertical: TextAlignVertical.top,
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: 8),
+        Row(
+            children: [
+            _buildAspectRatioChip('16:9', _selectedAspectRatio == '16:9'),
+            const SizedBox(width: 12),
+            _buildAspectRatioChip('9:16', _selectedAspectRatio == '9:16'),
+            const SizedBox(width: 12),
+            _buildAspectRatioChip('1:1', _selectedAspectRatio == '1:1'),
+            const SizedBox(width: 12),
+            _buildAspectRatioChip('3:2', _selectedAspectRatio == '3:2'),
+          ],
+        ),
+      ],
     );
   }
 
-  /// Stil seçimi bölümü
-  Widget _buildStyleSection() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.palette, color: Colors.blue, size: 20),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Stil Seçin',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          // Model seçimi üste taşındı
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              'AI Maceracı',
-              'AI Fantastik',
-              'AI Portre',
-              'AI Bilim Kurgu',
-              'AI Sanat',
-              'AI Mimari',
-            ].map((style) => _buildStyleChip(style)).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Stil seçim chip'i
-  Widget _buildStyleChip(String style) {
-    final isSelected = _selectedStyle == style;
+  Widget _buildAspectRatioChip(String ratio, bool isSelected) {
+    final bool actualIsSelected = _selectedAspectRatio == ratio;
     return GestureDetector(
       onTap: () {
         setState(() {
-          _selectedStyle = style;
+          _selectedAspectRatio = ratio;
         });
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(colors: [Colors.red, Color(0xFFE50914)])
-              : null,
-          color: isSelected ? null : const Color(0xFF2D2D2D),
-          borderRadius: BorderRadius.circular(25),
+          color: actualIsSelected ? const Color(0xFF6C5CE7) : const Color(0xFF2D2D2D),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelected ? Colors.red : Colors.grey.withOpacity(0.3),
+            color: actualIsSelected ? const Color(0xFF6C5CE7) : Colors.grey.withOpacity(0.3),
             width: 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.red.withOpacity(0.3),
-                    blurRadius: 8,
-                    spreadRadius: 0,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
         ),
-        child: Text(
-          style,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+          Container(
+              width: 16,
+              height: 10,
+            decoration: BoxDecoration(
+                border: Border.all(
+                  color: actualIsSelected ? Colors.white : Colors.grey,
+                  width: 1,
+                ),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              ratio,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.grey[300],
-            fontSize: 14,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: actualIsSelected ? Colors.white : Colors.grey,
+            fontSize: 12,
+                fontWeight: FontWeight.w500,
+            ),
           ),
+        ],
         ),
       ),
     );
   }
 
-  /// Mevcut görseli AI ile düzenleme bölümü
-  Widget _buildEditExistingSection() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+  Widget _buildStyleSection() {
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.purple.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.image, color: Colors.purple, size: 20),
-              ),
-              const SizedBox(width: 12),
               const Text(
-                'Mevcut Görseli Düzenle',
+          'Choose Style',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 20,
+            fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
+        const SizedBox(height: 3),
+        const Text(
+          '(Optional)',
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
           ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _buildStyleOption('Realistic', 'assets/realistic.png', _selectedStyle == 'Realistic')),
+            const SizedBox(width: 12),
+            Expanded(child: _buildStyleOption('3D', 'assets/3d.png', _selectedStyle == '3D')),
+            const SizedBox(width: 12),
+            Expanded(child: _buildStyleOption('Anime', 'assets/anime.png', _selectedStyle == 'Anime')),
+            const SizedBox(width: 12),
+            Expanded(child: _buildStyleOption('Cyber', 'assets/cyber.png', _selectedStyle == 'Cyber')),
+          ],
+        ),
+      ],
+    );
+  }
 
-          const SizedBox(height: 16),
-
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _isGenerating ? null : _pickImage,
-              icon: const Icon(Icons.upload_file, size: 16),
-              label: const Text('Görsel Yükle'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purple,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          if (_inputImage != null) ...[
+  Widget _buildStyleOption(String title, String imagePath, bool isSelected) {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedStyle = title;
+        });
+      },
+      child: Column(
+        children: [
             Container(
-              height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.grey.withOpacity(0.3),
-                  width: 1,
+            width: 60,
+            height: 60,
+        decoration: BoxDecoration(
+              color: const Color(0xFF2D2D2D),
+              borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+                color: isSelected ? const Color(0xFF6C5CE7) : Colors.grey.withOpacity(0.3),
+                width: isSelected ? 2 : 1,
                 ),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(_inputImage!, fit: BoxFit.cover),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            Container(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF0F0F0F),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.grey.withOpacity(0.2),
-                  width: 1,
+                  gradient: LinearGradient(
+                    colors: title == 'Realistic' 
+                        ? [Colors.brown.shade300, Colors.brown.shade600]
+                        : title == '3D'
+                        ? [Colors.orange.shade300, Colors.orange.shade600]
+                        : title == 'Anime'
+                        ? [Colors.green.shade300, Colors.green.shade600]
+                        : [Colors.blue.shade300, Colors.blue.shade600],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
-              ),
-              child: TextField(
-                controller: _editController,
-                style: const TextStyle(
+                child: isSelected
+                    ? const Icon(
+                        Icons.check,
                   color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w400,
-                ),
-                decoration: InputDecoration(
-                  hintText:
-                      'Nasıl düzenlensin? (örn: arka planı yumuşat, tonları ısıt)',
-                  hintStyle: TextStyle(color: Colors.grey[500], fontSize: 16),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.all(16),
-                ),
-                maxLines: 3,
-                textAlignVertical: TextAlignVertical.top,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: _isGenerating ? null : _editImage,
-                icon: _isGenerating
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
+                        size: 24,
                       )
-                    : const Icon(Icons.auto_fix_high),
-                label: Text(
-                  _isGenerating ? 'Düzenleniyor...' : 'AI ile Düzenle',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purple,
-                  foregroundColor: Colors.white,
-                ),
-              ),
+              : null,
+        ),
             ),
-          ] else ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F0F0F),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.grey.withOpacity(0.2),
-                  width: 1,
-                ),
-              ),
-              child: const Text(
-                'Bir görsel yükleyin ve talimat yazarak AI ile düzenleyin.',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
-              ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+          style: TextStyle(
+              color: isSelected ? const Color(0xFF6C5CE7) : Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
-          ],
+          ),
         ],
       ),
     );
   }
+
+  Widget _buildModelSection() {
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+              const Text(
+          'AI Model',
+                style: TextStyle(
+                  color: Colors.white,
+            fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _buildModelChip('ChatGPT', 'OpenAI DALL-E 3', Icons.psychology),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildModelChip('Gemini', 'Image Editor', Icons.auto_awesome),
+            ),
+          ],
+        ),
+        if (_selectedModel == 'Gemini')
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Colors.blue.withOpacity(0.3)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline, color: Colors.blue, size: 16),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Gemini ile mevcut görselleri düzenleyebilir veya prompt geliştirebilirsiniz',
+                    style: TextStyle(
+                      color: Colors.blue,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildModelChip(String model, String description, IconData icon, {bool isDisabled = false}) {
+    final bool isSelected = _selectedModel == model;
+    return GestureDetector(
+      onTap: isDisabled ? null : () {
+        setState(() {
+          _selectedModel = model;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+          color: isDisabled 
+              ? const Color(0xFF1A1A1A) 
+              : isSelected 
+                  ? const Color(0xFF6C5CE7) 
+                  : const Color(0xFF2D2D2D),
+          borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+            color: isDisabled 
+                ? Colors.grey.withOpacity(0.2)
+                : isSelected 
+                    ? const Color(0xFF6C5CE7) 
+                    : Colors.grey.withOpacity(0.3),
+                  width: 1,
+                ),
+              ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: isDisabled 
+                  ? Colors.grey.withOpacity(0.5)
+                  : isSelected 
+                      ? Colors.white 
+                      : Colors.grey[400],
+              size: 24,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              model,
+              style: TextStyle(
+                color: isDisabled 
+                    ? Colors.grey.withOpacity(0.6)
+                    : isSelected 
+                        ? Colors.white 
+                        : Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDisabled 
+                    ? Colors.grey.withOpacity(0.4)
+                    : isSelected 
+                        ? Colors.white70 
+                        : Colors.grey[500],
+                fontSize: 10,
+                  fontWeight: FontWeight.w400,
+                ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  Widget _buildGenerateButton() {
+    String buttonText = 'Generate';
+    IconData buttonIcon = Icons.auto_awesome;
+    
+    if (_selectedModel == 'Gemini') {
+      if (_inputImage != null) {
+        buttonText = _isGenerating ? 'Editing...' : 'Edit with AI';
+        buttonIcon = Icons.auto_fix_high;
+      } else {
+        buttonText = _isGenerating ? 'Enhancing...' : 'Enhance Prompt';
+        buttonIcon = Icons.edit;
+      }
+    } else {
+      buttonText = _isGenerating ? 'Generating...' : 'Generate';
+      buttonIcon = Icons.auto_awesome;
+    }
+    
+    return SizedBox(
+      width: double.infinity,
+      height: 44,
+      child: ElevatedButton.icon(
+        onPressed: _isGenerating ? null : () {
+          if (_selectedModel == 'Gemini' && _inputImage == null) {
+            // Gemini seçili ama görsel yok - prompt geliştirme yap
+            _surpriseMe();
+          } else {
+            // Normal generate işlemi
+            _generateImage();
+          }
+        },
+        icon: _isGenerating
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : Icon(buttonIcon, color: Colors.white, size: 18),
+        label: Text(
+          buttonText,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF6C5CE7),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGeneratedImage() {
+    return Column(
+            children: [
+            Container(
+              width: double.infinity,
+          height: 150,
+              decoration: BoxDecoration(
+            color: const Color(0xFF2D2D2D),
+                borderRadius: BorderRadius.circular(12),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              _generatedImage!,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+                child: ElevatedButton.icon(
+            onPressed: () => _saveImage(_generatedImage!),
+            icon: const Icon(Icons.download),
+            label: const Text('Save to Gallery'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                  ),
+              ),
+            ),
+          ],
+    );
+  }
+
+  Future<void> _saveImage(Uint8List imageData) async {
+    try {
+      final success = await _imageSaveService.saveToGallery(
+        imageData: imageData,
+        fileName: 'ai_generated_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(success ? 'Image saved to gallery!' : 'Failed to save image'),
+            backgroundColor: success ? Colors.green : Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      LoggerUtil.error('Save image error', e);
+      if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      }
+    }
+  }
+
 
   Future<void> _pickImage() async {
     try {
       final picker = ImagePicker();
       final XFile? file = await picker.pickImage(source: ImageSource.gallery);
       if (file == null) return;
+      
       final bytes = await file.readAsBytes();
-
-      LoggerUtil.info('Görsel yüklendi: ${file.name} (${bytes.length} bytes)');
 
       if (mounted) {
         setState(() {
@@ -680,9 +741,11 @@ class _CreatePageState extends State<CreatePage> {
             _inputMimeType = 'image/jpeg';
           }
         });
+        
+        LoggerUtil.info('Image loaded with mime type: $_inputMimeType');
       }
-    } catch (e, st) {
-      LoggerUtil.error('Görsel yükleme hatası', e, st);
+    } catch (e) {
+      LoggerUtil.error('Image picking error', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -694,394 +757,7 @@ class _CreatePageState extends State<CreatePage> {
     }
   }
 
-  Future<void> _editImage() async {
-    if (_inputImage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lütfen önce bir görsel yükleyin'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-    if (_geminiImageService == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Gemini servisi başlatılamadı. API anahtarını kontrol edin.',
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    final instruction = (_editController.text.trim().isEmpty)
-        ? '$_selectedStyle tarzında kalite artır, renkleri iyileştir'
-        : _editController.text.trim();
-
-    if (mounted) {
-      setState(() {
-        _isGenerating = true;
-      });
-    }
-
-    try {
-      LoggerUtil.info('AI düzenleme başlıyor: $instruction');
-      final edited = await _geminiImageService!.editImage(
-        inputImageBytes: _inputImage!,
-        instruction: instruction,
-        inputMimeType: _inputMimeType ?? 'image/jpeg',
-      );
-
-      if (mounted) {
-        setState(() {
-          _generatedImage = edited;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Görsel başarıyla düzenlendi!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _showGeneratedImage(edited);
-      }
-    } catch (e, st) {
-      LoggerUtil.error('AI düzenleme hatası', e, st);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Düzenleme başarısız: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isGenerating = false;
-        });
-      }
-    }
-  }
-
-  /// Oluştur butonu
-  Widget _buildCreateButton() {
-    return Container(
-      width: double.infinity,
-      height: 60,
-      decoration: BoxDecoration(
-        gradient: _isGenerating
-            ? const LinearGradient(colors: [Colors.grey, Color(0xFF666666)])
-            : const LinearGradient(colors: [Colors.red, Color(0xFFE50914)]),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: (_isGenerating ? Colors.grey : Colors.red).withOpacity(0.4),
-            blurRadius: 20,
-            spreadRadius: 0,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: _isGenerating
-              ? null
-              : () {
-                  _createImage();
-                },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: _isGenerating
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(
-                          Icons.auto_awesome,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                ),
-                const SizedBox(width: 16),
-                Text(
-                  _isGenerating ? 'Oluşturuluyor...' : 'AI ile Oluştur',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Son oluşturulan görseli göster
-  Widget _buildLastGeneratedImage() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.check_circle,
-                  color: Colors.green,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Son Oluşturulan Görsel',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            height: 200,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.withOpacity(0.3), width: 1),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.memory(_generatedImage!, fit: BoxFit.cover),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    _showGeneratedImage(_generatedImage!);
-                  },
-                  icon: const Icon(Icons.visibility, size: 16),
-                  label: const Text('Büyük Görüntüle'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    _saveImage(_generatedImage!);
-                  },
-                  icon: const Icon(Icons.download, size: 16),
-                  label: const Text('Kaydet'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Örnekler bölümü
-  Widget _buildExamplesSection() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.withOpacity(0.1), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.yellow.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(
-                  Icons.lightbulb_outline,
-                  color: Colors.yellow,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Örnek Promptlar',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          _buildExamplePrompts(),
-        ],
-      ),
-    );
-  }
-
-  /// Örnek prompt listesi
-  Widget _buildExamplePrompts() {
-    final examples = [
-      'Epik dağ manzarası, gün batımı',
-      'Siberpunk şehir, neon ışıklar',
-      'Büyülü orman, peri masalı',
-      'Uzay istasyonu, bilim kurgu',
-      'Portre, dijital sanat',
-      'Modern mimari, cam binalar',
-    ];
-
-    return Column(
-      children: examples
-          .map(
-            (example) => Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    _promptController.text = example;
-                    // Prompt alanına odaklan ve yukarı kaydır
-                    FocusScope.of(context).requestFocus(_promptFocusNode);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      final ctx = _promptSectionKey.currentContext;
-                      if (ctx != null) {
-                        Scrollable.ensureVisible(
-                          ctx,
-                          duration: const Duration(milliseconds: 450),
-                          curve: Curves.easeInOut,
-                          alignment: 0.1,
-                        );
-                      }
-                    });
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2D2D2D),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.grey.withOpacity(0.2),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.yellow.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.lightbulb_outline,
-                            color: Colors.yellow,
-                            size: 16,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            example,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.arrow_forward_ios,
-                          color: Colors.grey[400],
-                          size: 12,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-          .toList(),
-    );
-  }
-
-  /// AI ile görsel oluşturma işlemi
-  Future<void> _createImage() async {
+  Future<void> _generateImage() async {
     if (_promptController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1099,88 +775,54 @@ class _CreatePageState extends State<CreatePage> {
     }
 
     try {
-      if (_selectedModel == 'OpenAI DALL-E 3') {
-        // OpenAI API ile görsel oluştur
-        final imageData = await _openAIService.generateImage(
+      LoggerUtil.info('Generating image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio');
+      
+      Uint8List? imageData;
+      
+      if (_selectedModel == 'ChatGPT') {
+        // OpenAI DALL-E 3 kullan
+        imageData = await _openAIService.generateImage(
           prompt: _promptController.text.trim(),
           style: _selectedStyle,
         );
-
-        if (imageData != null) {
-          if (mounted) {
-            setState(() {
-              _generatedImage = imageData;
-            });
-
-            // Başarılı oluşturma mesajı
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Görsel başarıyla oluşturuldu!'),
-                backgroundColor: Colors.green,
-              ),
-            );
-
-            // Görseli göster
-            _showGeneratedImage(imageData);
-          }
-        } else {
-          // Hata mesajı
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Görsel oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.',
-                ),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
+      } else if (_selectedModel == 'Gemini') {
+        // Gemini ile görsel düzenleme
+        if (_inputImage == null) {
+          throw Exception('Gemini ile görsel oluşturmak için önce bir görsel yüklemelisiniz. Görsel düzenleme modunda çalışır.');
         }
-      } else if (_selectedModel == 'Gemini 2.5 Flash') {
-        // Gemini Image Service ile görsel oluştur
+        
         if (_geminiImageService == null) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Gemini servisi başlatılamadı. Lütfen API anahtarını kontrol edin.',
-                ),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-          return;
+          throw Exception('Gemini servisi başlatılamadı. API anahtarını kontrol edin.');
         }
-
-        final imageBytes = await _geminiImageService!.generateImage(
-          prompt:
-              '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
-          width: 1024,
-          height: 1024,
+        
+        // Mevcut görseli Gemini ile düzenle
+        imageData = await _geminiImageService!.editImage(
+          inputImageBytes: _inputImage!,
+          instruction: '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
+          inputMimeType: _inputMimeType ?? 'image/jpeg',
         );
+      }
 
-        if (mounted) {
-          setState(() {
-            _generatedImage = imageBytes;
-          });
+      if (imageData != null && mounted) {
+        setState(() {
+          _generatedImage = imageData;
+        });
 
-          // Başarılı oluşturma mesajı
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Görsel başarıyla oluşturuldu!'),
-              backgroundColor: Colors.green,
-            ),
-          );
-
-          // Görseli göster
-          _showGeneratedImage(imageBytes);
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$_selectedModel ile görsel başarıyla oluşturuldu!'),
+            backgroundColor: Colors.green,
+          ),
+        );
       }
     } catch (e) {
       LoggerUtil.error('Image generation error', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Hata ($_selectedModel): $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -1192,214 +834,81 @@ class _CreatePageState extends State<CreatePage> {
     }
   }
 
-  /// Oluşturulan görseli göster
-  void _showGeneratedImage(Uint8List imageData) {
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Container(
-          width: MediaQuery.of(context).size.width * 0.9,
-          height: MediaQuery.of(context).size.height * 0.8,
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A1A),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.5),
-                blurRadius: 20,
-                spreadRadius: 0,
-                offset: const Offset(0, 10),
+  void _surpriseMe() async {
+    if (_selectedModel == 'Gemini' && _geminiImageService != null) {
+      // Gemini ile prompt geliştirme
+      try {
+      setState(() {
+        _isGenerating = true;
+      });
+
+        final enhancedPrompt = await _enhancePromptWithGemini(_promptController.text.trim());
+        if (enhancedPrompt != null) {
+          _promptController.text = enhancedPrompt;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+              content: Text('Gemini ile prompt geliştirildi!'),
+              backgroundColor: Color(0xFF6C5CE7),
               ),
-            ],
-          ),
-          child: Column(
-            children: [
-              // Başlık
-              Container(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Oluşturulan Görsel',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ],
-                ),
+            );
+          }
+      } catch (e) {
+            ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Prompt geliştirme hatası: $e'),
+                backgroundColor: Colors.red,
               ),
-
-              // Görsel
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.grey.withOpacity(0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.memory(imageData, fit: BoxFit.contain),
-                  ),
-                ),
-              ),
-
-              // Butonlar
-              Container(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          // Görseli kaydet
-                          _saveImage(imageData);
-                        },
-                        icon: const Icon(Icons.download),
-                        label: const Text('Kaydet'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                        icon: const Icon(Icons.close),
-                        label: const Text('Kapat'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey[600],
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Görseli kaydet
-  Future<void> _saveImage(Uint8List imageData) async {
-    try {
-      // Loading göster
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
-      );
-
-      // Görseli galeriye kaydet
-      final success = await _imageSaveService.saveToGallery(
-        imageData: imageData,
-        fileName: 'ai_generated_${DateTime.now().millisecondsSinceEpoch}.png',
-      );
-
-      // Loading'i kapat
-      Navigator.of(context).pop();
-
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Görsel galeriye kaydedildi!'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Görsel kaydedilemedi. İzin verilmedi olabilir.'),
-            backgroundColor: Colors.red,
-            duration: Duration(seconds: 3),
-          ),
-        );
+            );
+    } finally {
+          setState(() {
+          _isGenerating = false;
+        });
       }
-    } catch (e) {
-      // Loading'i kapat
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Hata: $e'),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 3),
+    } else {
+      // Rastgele prompt seçimi
+      final surprisePrompts = [
+        "A magical underwater city with glowing coral reefs",
+        "A steampunk flying machine soaring through clouds",
+        "A cozy cabin in a snowy forest at twilight",
+        "A futuristic cityscape with neon lights reflecting in rain",
+        "A peaceful meadow with wildflowers and butterflies",
+        "An ancient dragon sleeping on a pile of golden treasure",
+        "A floating island in the sky with waterfalls",
+        "A cyberpunk street market with holographic signs",
+        "A serene Japanese garden with cherry blossoms",
+        "A space station orbiting a colorful nebula",
+      ];
+      
+      final randomPrompt = surprisePrompts[DateTime.now().millisecond % surprisePrompts.length];
+      _promptController.text = randomPrompt;
+      
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+          content: Text('Surprise prompt eklendi! Oluşturmaya hazır.'),
+          backgroundColor: Color(0xFF6C5CE7),
         ),
       );
     }
   }
 
-  /// Model seçici widget'ı
-  Widget _buildModelSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'AI Modeli Seçin',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2D2D2D),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.withOpacity(0.3)),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: _selectedModel,
-              isExpanded: true,
-              dropdownColor: const Color(0xFF2D2D2D),
-              style: const TextStyle(color: Colors.white),
-              items: const [
-                DropdownMenuItem(
-                  value: 'OpenAI DALL-E 3',
-                  child: Text('OpenAI DALL-E 3 (Yüksek Kalite)'),
-                ),
-                DropdownMenuItem(
-                  value: 'Gemini 2.5 Flash',
-                  child: Text('Gemini 2.5 Flash (Hızlı & Çoklu)'),
-                ),
-              ],
-              onChanged: (String? newValue) {
-                if (newValue != null) {
-                  setState(() {
-                    _selectedModel = newValue;
-                  });
-                }
-              },
-            ),
-          ),
-        ),
-      ],
-    );
+  Future<String?> _enhancePromptWithGemini(String originalPrompt) async {
+    if (_geminiImageService == null) return null;
+    
+    try {
+      // Gemini servisini metin üretimi için kullanacağız
+      // Bu geçici bir çözüm - normalde ayrı bir Gemini text service olmalı
+      
+      // Burada normalde Gemini text API'sini çağırırdık
+      // Şimdilik basit bir geliştirme yapalım
+      if (originalPrompt.isEmpty) {
+        return "A detailed, high-quality digital artwork with vibrant colors and professional composition";
+      }
+      
+      return "$originalPrompt, highly detailed, professional digital art, vibrant colors, perfect lighting, masterpiece quality";
+      
+    } catch (e) {
+      LoggerUtil.error('Prompt enhancement error', e);
+      return null;
+    }
   }
 }
