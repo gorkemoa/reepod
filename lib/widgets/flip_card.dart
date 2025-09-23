@@ -26,6 +26,9 @@ class FlipCard extends StatefulWidget {
   /// Başlangıçta arka yüzü göster
   final bool startFlipped;
 
+  /// Ön yüz mü gösteriliyor bilgisini dışarı bildirmek için
+  final ValueChanged<bool>? onFaceChanged;
+
   const FlipCard({
     super.key,
     this.card,
@@ -33,6 +36,7 @@ class FlipCard extends StatefulWidget {
     this.width,
     this.height,
     this.startFlipped = false,
+    this.onFaceChanged,
   });
 
   @override
@@ -105,6 +109,9 @@ class _FlipCardState extends State<FlipCard>
     setState(() {
       _isShowingFront = !_isShowingFront;
     });
+
+    // Dışarıya bilgi ver
+    widget.onFaceChanged?.call(_isShowingFront);
 
     widget.onTap?.call();
   }

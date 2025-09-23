@@ -681,32 +681,79 @@ class _NetflixHomeTabState extends State<_NetflixHomeTab> {
   }
 
   Widget _buildNetflixCard(CardItem card, {double? width, double? height}) {
-    return Stack(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: FlipCard(card: card, width: width, height: height),
-        ),
-        Positioned(
-          top: 4,
-          right: 4,
-          child: GestureDetector(
-            onTap: () => _showImageFullscreen(card.imageUrl),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.35),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.fullscreen,
-                color: Colors.white,
-                size: 20,
+    bool isFront = true;
+    bool showButton = true;
+    return StatefulBuilder(
+      builder: (context, setLocalState) {
+        return Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: FlipCard(
+                card: card,
+                width: width,
+                height: height,
+                onFaceChanged: (front) {
+                  setLocalState(() {
+                    isFront = front;
+                    // Ön yüze dönerken butonu gecikmeli göster
+                    showButton = false;
+                  });
+                  if (front) {
+                    Future.delayed(const Duration(milliseconds: 400), () {
+                      if (mounted) {
+                        setLocalState(() {
+                          showButton = true;
+                        });
+                      }
+                    });
+                  }
+                },
               ),
             ),
-          ),
-        ),
-      ],
+            if (isFront)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: RotationTransition(
+                        turns: Tween<double>(
+                          begin: 0.85,
+                          end: 1.0,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: showButton
+                      ? GestureDetector(
+                          key: const ValueKey('fs-btn'),
+                          onTap: () => _showImageFullscreen(card.imageUrl),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.35),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.fullscreen,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('fs-empty')),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
