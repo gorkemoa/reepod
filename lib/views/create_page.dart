@@ -17,6 +17,7 @@ class CreatePage extends StatefulWidget {
 
 class _CreatePageState extends State<CreatePage> {
   final TextEditingController _promptController = TextEditingController();
+  final FocusNode _promptFocusNode = FocusNode();
   final OpenAIService _openAIService = OpenAIService();
   final ImageSaveService _imageSaveService = ImageSaveService();
   GeminiImageService? _geminiImageService;
@@ -28,6 +29,7 @@ class _CreatePageState extends State<CreatePage> {
   Uint8List? _inputImage;
   String? _inputMimeType;
   String _activeMode = 'generate'; // generate | edit
+  final GlobalKey _promptSectionKey = GlobalKey();
 
   @override
   void initState() {
@@ -58,6 +60,7 @@ class _CreatePageState extends State<CreatePage> {
   @override
   void dispose() {
     _promptController.dispose();
+    _promptFocusNode.dispose();
     _openAIService.dispose();
     _editController.dispose();
     super.dispose();
@@ -317,6 +320,7 @@ class _CreatePageState extends State<CreatePage> {
   /// Prompt girişi bölümü
   Widget _buildPromptSection() {
     return Container(
+      key: _promptSectionKey,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: const Color(0xFF1A1A1A),
@@ -366,6 +370,7 @@ class _CreatePageState extends State<CreatePage> {
             ),
             child: TextField(
               controller: _promptController,
+              focusNode: _promptFocusNode,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 16,
@@ -1010,6 +1015,19 @@ class _CreatePageState extends State<CreatePage> {
                   borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     _promptController.text = example;
+                    // Prompt alanına odaklan ve yukarı kaydır
+                    FocusScope.of(context).requestFocus(_promptFocusNode);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final ctx = _promptSectionKey.currentContext;
+                      if (ctx != null) {
+                        Scrollable.ensureVisible(
+                          ctx,
+                          duration: const Duration(milliseconds: 450),
+                          curve: Curves.easeInOut,
+                          alignment: 0.1,
+                        );
+                      }
+                    });
                   },
                   child: Container(
                     padding: const EdgeInsets.all(16),
