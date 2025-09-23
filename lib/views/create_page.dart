@@ -83,6 +83,11 @@ class _CreatePageState extends State<CreatePage> {
 
             const SizedBox(height: 40),
 
+            // AI Modeli Seçimi (üste alındı)
+            _buildModelSelector(),
+
+            const SizedBox(height: 16),
+
             // Mod Seçici (Sıfırdan Üret / Var Olanı Düzenle)
             _buildModeSelector(),
 
@@ -211,12 +216,17 @@ class _CreatePageState extends State<CreatePage> {
           children: [
             Icon(icon, color: Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
           ],
@@ -420,11 +430,7 @@ class _CreatePageState extends State<CreatePage> {
 
           const SizedBox(height: 20),
 
-          // Model Seçimi
-          _buildModelSelector(),
-
-          const SizedBox(height: 20),
-
+          // Model seçimi üste taşındı
           Wrap(
             spacing: 12,
             runSpacing: 12,

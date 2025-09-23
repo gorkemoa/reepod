@@ -295,8 +295,8 @@ class _FlipCardState extends State<FlipCard>
                     : _displayedPrompt,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.textField.copyWith(
-                  fontSize: 16,
-                  height: 1.5,
+                  fontSize: 13,
+                  height: 1.4,
                   color: AppColors.textPrimary,
                 ),
               ),
