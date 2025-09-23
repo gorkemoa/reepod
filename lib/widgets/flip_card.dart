@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:glassmorphism/glassmorphism.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
@@ -43,6 +44,9 @@ class _FlipCardState extends State<FlipCard>
   late AnimationController _controller;
   late Animation<double> _animation;
   bool _isShowingFront = true;
+  Timer? _typewriterTimer;
+  String _displayedPrompt = '';
+  static const Duration _typewriterTick = Duration(milliseconds: 60);
 
   // Arka yüz için form kontrolleri
   final TextEditingController _promptController = TextEditingController();
@@ -69,10 +73,20 @@ class _FlipCardState extends State<FlipCard>
     if (widget.startFlipped) {
       _controller.value = 1.0;
     }
+
+    // Flip tamamlandığında arka yüze geçişte daktilo animasyonunu başlat
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _startTypewriter();
+      } else if (status == AnimationStatus.dismissed) {
+        _stopTypewriter(clear: true);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _stopTypewriter();
     _controller.dispose();
     _promptController.dispose();
     super.dispose();
@@ -93,6 +107,35 @@ class _FlipCardState extends State<FlipCard>
     });
 
     widget.onTap?.call();
+  }
+
+  void _startTypewriter() {
+    if (widget.card == null) return;
+    final full = widget.card!.prompt;
+    _stopTypewriter(clear: true);
+    int index = 0;
+    _typewriterTimer = Timer.periodic(_typewriterTick, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (index >= full.length) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _displayedPrompt = full.substring(0, index + 1);
+      });
+      index++;
+    });
+  }
+
+  void _stopTypewriter({bool clear = false}) {
+    _typewriterTimer?.cancel();
+    _typewriterTimer = null;
+    if (clear) {
+      _displayedPrompt = '';
+    }
   }
 
   /// Yeni görsel üretir
@@ -164,6 +207,19 @@ class _FlipCardState extends State<FlipCard>
           // 3D flip animasyon transform'u
           final isShowingFront = _animation.value < 0.5;
 
+          // Görünen yüz değiştiğinde daktilo kontrolü
+          if (!isShowingFront &&
+              _displayedPrompt.isEmpty &&
+              widget.card != null) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _startTypewriter(),
+            );
+          } else if (isShowingFront && _displayedPrompt.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _stopTypewriter(clear: true),
+            );
+          }
+
           return Transform(
             alignment: Alignment.center,
             transform: Matrix4.identity()
@@ -234,7 +290,9 @@ class _FlipCardState extends State<FlipCard>
                 bottom: 8,
               ),
               child: Text(
-                widget.card!.prompt,
+                _displayedPrompt.isEmpty && widget.card != null
+                    ? ''
+                    : _displayedPrompt,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.textField.copyWith(
                   fontSize: 16,
@@ -246,8 +304,8 @@ class _FlipCardState extends State<FlipCard>
           ),
         ),
         Positioned(
-          top: 4,
-          right: 4,
+          top: -15,
+          right: -15,
           child: IconButton(
             onPressed: _copyPrompt,
             icon: const Icon(Icons.copy, size: 18),
