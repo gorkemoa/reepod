@@ -182,55 +182,13 @@ class _FlipCardState extends State<FlipCard>
 
   /// Ön yüz - Görsel ve başlık
   Widget _buildFrontSide() {
-    return GlassmorphicContainer(
-      width: double.infinity,
-      height: double.infinity,
-      borderRadius: AppConstants.cardBorderRadius,
-      blur: AppConstants.glassBlur,
-      alignment: Alignment.bottomCenter,
-      border: 2,
-      linearGradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.glassPrimary, AppColors.glassSecondary],
-      ),
-      borderGradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.cardBorder, AppColors.cardBorder.withOpacity(0.5)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Görsel alanı
-          Expanded(
-            flex: 3,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppConstants.cardBorderRadius),
-              ),
-              child: widget.card != null
-                  ? _buildCardImage()
-                  : _buildPlaceholderImage(),
-            ),
-          ),
-
-          // Alt bilgi alanı
-          Expanded(
-            flex: 1,
-            child: Padding(
-              padding: AppConstants.paddingAll,
-              child: widget.card != null
-                  ? _buildCardInfo()
-                  : _buildPlaceholderInfo(),
-            ),
-          ),
-        ],
-      ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppConstants.cardBorderRadius),
+      child: widget.card != null ? _buildCardImage() : _buildPlaceholderImage(),
     );
   }
 
-  /// Arka yüz - Prompt formu veya mevcut kart detayları
+  /// Arka yüz - Prompt formu veya minimal prompt görünümü
   Widget _buildBackSide() {
     return GlassmorphicContainer(
       width: double.infinity,
@@ -254,104 +212,49 @@ class _FlipCardState extends State<FlipCard>
         transform: Matrix4.identity()..rotateY(3.14159), // Metni düzelt
         child: Padding(
           padding: AppConstants.paddingAll,
-          child: widget.card != null ? _buildCardDetails() : _buildCreateForm(),
+          child: widget.card != null
+              ? _buildPromptOnlyBack()
+              : _buildCreateForm(),
         ),
       ),
     );
   }
 
-  /// Mevcut kart detaylarını gösterir
-  Widget _buildCardDetails() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Minimal arka yüz: sadece prompt ve küçük kopyala ikonu
+  Widget _buildPromptOnlyBack() {
+    return Stack(
       children: [
-        // Başlık
-        Text(
-          'AI Prompt Detayları',
-          style: AppTextStyles.cardTitle,
-          textAlign: TextAlign.center,
-        ),
-
-        const SizedBox(height: AppConstants.marginLarge),
-
-        // Prompt metni
-        Expanded(
-          flex: 2,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceVariant.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.cardBorder.withOpacity(0.5),
-                width: 1,
-              ),
-            ),
+        Positioned.fill(
+          child: Center(
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(
+                top: 8,
+                right: 8,
+                left: 8,
+                bottom: 8,
+              ),
               child: Text(
                 widget.card!.prompt,
+                textAlign: TextAlign.center,
                 style: AppTextStyles.textField.copyWith(
                   fontSize: 16,
                   height: 1.5,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
           ),
         ),
-
-        const SizedBox(height: AppConstants.marginMedium),
-
-        // Stil bilgisi
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.accent3.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.palette, color: AppColors.accent3, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Stil: ${widget.card!.style}',
-                style: AppTextStyles.caption.copyWith(
-                  color: AppColors.accent3,
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: AppConstants.marginLarge),
-
-        // Kopyala butonu
-        SizedBox(
-          height: AppConstants.buttonHeight,
-          child: ElevatedButton.icon(
-            onPressed: () => _copyPrompt(),
-            icon: const Icon(Icons.copy),
-            label: const Text('Prompt\'u Kopyala'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ),
-
-        const SizedBox(height: AppConstants.marginMedium),
-
-        // Geri dön butonu
-        SizedBox(
-          height: AppConstants.buttonHeight,
-          child: OutlinedButton.icon(
-            onPressed: _flipCard,
-            icon: const Icon(Icons.flip),
-            label: const Text('Geri Dön'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.textPrimary,
-              side: BorderSide(color: AppColors.cardBorder),
-            ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: IconButton(
+            onPressed: _copyPrompt,
+            icon: const Icon(Icons.copy, size: 18),
+            color: AppColors.textPrimary,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            tooltip: 'Kopyala',
           ),
         ),
       ],
