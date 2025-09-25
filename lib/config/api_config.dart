@@ -50,8 +50,8 @@ class ApiConfig {
   }
 
   // OpenAI Model configurations
-  static const String defaultImageModel = 'dall-e-3';
-  static const String fallbackImageModel = 'dall-e-2';
+  static const String imageGenerationModel = 'gpt-image-1'; // GPT Image 1 için
+  static const String imageEditingModel = 'gpt-4o'; // Resim düzenleme için
   static const String defaultImageSize = '1024x1024';
   static const String defaultImageQuality = 'hd';
   static const String defaultImageStyle = 'vivid';

@@ -95,10 +95,12 @@ class GeminiImageService {
         requestBody,
       );
 
-      final imageBytes = _parseImageResponse(response);
+      final generatedImageBytes = _parseImageResponse(response);
 
-      _logger.i('Gemini görsel üretimi tamamlandı: ${imageBytes.length} bytes');
-      return imageBytes;
+      _logger.i(
+        'Gemini görsel üretimi tamamlandı: ${generatedImageBytes.length} bytes',
+      );
+      return generatedImageBytes;
     } catch (e) {
       _logger.e('Gemini görsel üretim hatası: $e');
       rethrow;
@@ -111,31 +113,30 @@ class GeminiImageService {
   /// ```dart
   /// final svc = GeminiImageService.fromConfig();
   /// final edited = await svc.editImage(
-  ///   inputImageBytes: originalBytes,
-  ///   instruction: 'Slight background blur and warmer sky tones',
+  ///   imageBytes: originalBytes,
+  ///   editPrompt: 'Slight background blur and warmer sky tones',
   ///   inputMimeType: 'image/jpeg',
-  ///   outputMimeType: 'image/png',
   /// );
   /// ```
   Future<Uint8List> editImage({
-    required Uint8List inputImageBytes,
-    required String instruction,
+    required Uint8List imageBytes,
+    required String editPrompt,
     String inputMimeType = 'image/jpeg',
     double? temperature,
     Map<String, dynamic>? extraConfig,
     bool relaxSafety = true,
   }) async {
     try {
-      _logger.i('Gemini görsel düzenleme başlatılıyor: $instruction');
+      _logger.i('Gemini görsel düzenleme başlatılıyor: $editPrompt');
 
-      final base64Image = base64Encode(inputImageBytes);
+      final base64Image = base64Encode(imageBytes);
 
       final requestBody = {
         'contents': [
           {
             'role': 'user',
             'parts': [
-              {'text': instruction},
+              {'text': editPrompt},
               {
                 'inlineData': {'mimeType': inputMimeType, 'data': base64Image},
               },
@@ -169,12 +170,12 @@ class GeminiImageService {
         requestBody,
       );
 
-      final imageBytes = _parseImageResponse(response);
+      final editedImageBytes = _parseImageResponse(response);
 
       _logger.i(
-        'Gemini görsel düzenleme tamamlandı: ${imageBytes.length} bytes',
+        'Gemini görsel düzenleme tamamlandı: ${editedImageBytes.length} bytes',
       );
-      return imageBytes;
+      return editedImageBytes;
     } catch (e) {
       _logger.e('Gemini görsel düzenleme hatası: $e');
       rethrow;

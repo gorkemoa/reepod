@@ -25,6 +25,9 @@ class _CreatePageState extends State<CreatePage> {
   String _selectedAspectRatio = '16:9';
   String _selectedStyle = 'Realistic';
   String _selectedModel = 'ChatGPT';
+  String _selectedQuality =
+      'high'; // GPT Image 1 kalite seçimi (high/low/medium)
+  String _selectedSize = '1024x1024'; // GPT Image 1 boyut seçimi
   bool _isGenerating = false;
   Uint8List? _generatedImage;
   Uint8List? _inputImage;
@@ -100,6 +103,12 @@ class _CreatePageState extends State<CreatePage> {
 
                     // AI Model Selection
                     _buildModelSection(),
+
+                    // Quality Selection (sadece ChatGPT seçiliyse göster)
+                    if (_selectedModel == 'ChatGPT') ...[
+                      const SizedBox(height: 12),
+                      _buildQualitySection(),
+                    ],
 
                     const SizedBox(height: 20),
 
@@ -488,7 +497,7 @@ class _CreatePageState extends State<CreatePage> {
             Expanded(
               child: _buildModelChip(
                 'ChatGPT',
-                'OpenAI DALL-E 3',
+                'OpenAI GPT Image 1',
                 Icons.psychology,
               ),
             ),
@@ -597,6 +606,224 @@ class _CreatePageState extends State<CreatePage> {
                     : Colors.grey[500],
                 fontSize: 10,
                 fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQualitySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Kalite Seçimi',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Boyut Seçimi
+        const Text(
+          'Boyut',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSizeChip(
+                'Kare',
+                '1024x1024',
+                _selectedSize == '1024x1024',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildSizeChip(
+                'Yatay',
+                '1792x1024',
+                _selectedSize == '1792x1024',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildSizeChip(
+                'Dikey',
+                '1024x1792',
+                _selectedSize == '1024x1792',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        // Kalite Seçimi
+        const Text(
+          'Kalite',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _buildQualityChip(
+                'Düşük',
+                'low',
+                'Hızlı',
+                _selectedQuality == 'low',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildQualityChip(
+                'Orta',
+                'medium',
+                'Dengeli',
+                _selectedQuality == 'medium',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _buildQualityChip(
+                'Yüksek',
+                'high',
+                'Premium',
+                _selectedQuality == 'high',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.orange.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: Colors.orange.withOpacity(0.3)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.info_outline, color: Colors.orange, size: 16),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'GPT Image 1 hem boyut hem kalite parametrelerini destekler. Boyut ve kalite arttıkça maliyet artar.',
+                  style: TextStyle(color: Colors.orange, fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQualityChip(
+    String title,
+    String resolution,
+    String description,
+    bool isSelected,
+  ) {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedQuality = resolution;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF6C5CE7) : const Color(0xFF2D2D2D),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF6C5CE7)
+                : Colors.grey.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.grey[400],
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              resolution,
+              style: TextStyle(
+                color: isSelected ? Colors.white70 : Colors.grey[500],
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              description,
+              style: TextStyle(
+                color: isSelected ? Colors.white60 : Colors.grey[600],
+                fontSize: 10,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSizeChip(String title, String size, bool isSelected) {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedSize = size;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF6C5CE7) : const Color(0xFF2D2D2D),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF6C5CE7)
+                : Colors.grey.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.grey[400],
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              size,
+              style: TextStyle(
+                color: isSelected ? Colors.white70 : Colors.grey[500],
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -781,16 +1008,18 @@ class _CreatePageState extends State<CreatePage> {
 
     try {
       LoggerUtil.info(
-        'Generating image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio',
+        'Generating image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio, size: $_selectedSize, quality: $_selectedQuality',
       );
 
       Uint8List? imageData;
 
       if (_selectedModel == 'ChatGPT') {
-        // OpenAI DALL-E 3 kullan
+        // OpenAI GPT Image 1 kullan
         imageData = await _openAIService.generateImage(
           prompt: _promptController.text.trim(),
           style: _selectedStyle,
+          size: _selectedSize, // Seçilen boyutu kullan
+          quality: _selectedQuality, // Seçilen kaliteyi kullan
         );
       } else if (_selectedModel == 'Gemini') {
         // Gemini ile görsel düzenleme
@@ -808,8 +1037,8 @@ class _CreatePageState extends State<CreatePage> {
 
         // Mevcut görseli Gemini ile düzenle
         imageData = await _geminiImageService!.editImage(
-          inputImageBytes: _inputImage!,
-          instruction:
+          imageBytes: _inputImage!,
+          editPrompt:
               '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
           inputMimeType: _inputMimeType ?? 'image/jpeg',
           relaxSafety: true,

@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'api_service.dart';
+import 'openai_service.dart';
 
 /// AI görsel üretimi için servis sınıfı
 class ImageGenService {
-  // OpenAI DALL-E API endpoint (demo amaçlı)
+  // GPT Image 1 API endpoint
   static const String _openaiBaseUrl = 'https://api.openai.com/v1/images/generations';
   
   // Stable Diffusion API endpoint (demo amaçlı)
@@ -74,28 +77,27 @@ class ImageGenService {
     String style,
   ) async {
     try {
-      // OpenAI DALL-E kullanımı örneği
-      final response = await ApiService.post(
-        _openaiBaseUrl,
-        headers: {
-          'Authorization': 'Bearer YOUR_OPENAI_API_KEY',
-        },
-        body: {
-          'prompt': '$style tarzında: $prompt',
-          'n': 1,
-          'size': '1024x1024',
-          'quality': 'standard',
-        },
-      );
-
-      final imageUrl = response['data'][0]['url'] as String;
-
-      return ImageGenerationResult(
-        imageUrl: imageUrl,
-        prompt: prompt,
+      // GPT Image 1 kullanımı
+      final openaiService = OpenAIService();
+      final imageBytes = await openaiService.generateImage(
+        prompt: '$style tarzında: $prompt',
         style: style,
-        isSuccess: true,
+        size: '1024x1024',
       );
+
+      if (imageBytes != null) {
+        // Base64'e çevir
+        final imageUrl = _convertBytesToUrl(imageBytes);
+
+        return ImageGenerationResult(
+          imageUrl: imageUrl,
+          prompt: prompt,
+          style: style,
+          isSuccess: true,
+        );
+      } else {
+        throw Exception('GPT Image 1 ile görsel üretilemedi');
+      }
     } catch (e) {
       // Stable Diffusion API'yi dene
       return _tryStableDiffusion(prompt, style);
@@ -170,6 +172,12 @@ class ImageGenService {
   static String _convertBase64ToUrl(String base64Data) {
     // Gerçek uygulamada bu veriyi bir dosyaya kaydedip local URL döndürmeniz gerekir
     // Şimdilik placeholder döndürüyoruz
+    return 'data:image/png;base64,$base64Data';
+  }
+
+  /// Byte array'i base64 URL'e çevirir
+  static String _convertBytesToUrl(Uint8List bytes) {
+    final base64Data = base64Encode(bytes);
     return 'data:image/png;base64,$base64Data';
   }
 
