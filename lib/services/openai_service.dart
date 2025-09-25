@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:logger/logger.dart';
 import '../config/api_config.dart';
 import '../utils/logger_util.dart';
@@ -191,91 +192,6 @@ class OpenAIService {
       return null;
     } catch (e) {
       LoggerUtil.error('Image download error', e);
-      return null;
-    }
-  }
-
-  /// GPT-4o ile görsel düzenleme
-  /// [imageBytes] - Düzenlenecek görsel
-  /// [prompt] - Düzenleme açıklaması
-  /// [maskBytes] - Maskeleme için görsel (opsiyonel)
-  Future<Uint8List?> editImage({
-    required Uint8List imageBytes,
-    required String prompt,
-    Uint8List? maskBytes,
-    String size = '1024x1024',
-  }) async {
-    try {
-      _logger.i('=== GPT-4o ile Görsel Düzenleme Başlatıldı ===');
-      _logger.i('Düzenleme Prompt: $prompt');
-      _logger.i('Görsel Boyutu: ${imageBytes.length} bytes');
-      _logger.i('Maske Kullanılıyor: ${maskBytes != null}');
-      _logger.i('Kullanılan Model: ${ApiConfig.imageEditingModel}');
-
-      // Multipart form data oluştur
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse('${ApiConfig.openaiBaseUrl}/images/edits'),
-      );
-
-      request.headers['Authorization'] = 'Bearer ${ApiConfig.openaiApiKey}';
-
-      // Görsel dosyasını ekle
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'image',
-          imageBytes,
-          filename: 'image.png',
-        ),
-      );
-
-      // Maske dosyasını ekle (varsa)
-      if (maskBytes != null) {
-        request.files.add(
-          http.MultipartFile.fromBytes('mask', maskBytes, filename: 'mask.png'),
-        );
-      }
-
-      // Diğer parametreleri ekle
-      request.fields['prompt'] = prompt;
-      request.fields['n'] = '1';
-      request.fields['size'] = size;
-
-      _logger.i('GPT-4o API\'ye düzenleme isteği gönderiliyor...');
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
-      _logger.i('API Response Status: ${response.statusCode}');
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        _logger.i('API Response Data: $data');
-
-        final imageUrl = data['data'][0]['url'];
-        _logger.i('Düzenlenmiş Görsel URL: $imageUrl');
-
-        // Düzenlenmiş görseli indir
-        _logger.i('Düzenlenmiş görsel indiriliyor...');
-        final editedImageData = await _downloadImage(imageUrl);
-
-        if (editedImageData != null) {
-          _logger.i(
-            'Düzenlenmiş görsel başarıyla indirildi. Boyut: ${editedImageData.length} bytes',
-          );
-          _logger.i('=== GPT-4o ile Görsel Düzenleme Tamamlandı ===');
-        } else {
-          _logger.e('Düzenlenmiş görsel indirilemedi!');
-        }
-
-        return editedImageData;
-      } else {
-        _logger.e('GPT-4o API Error: ${response.statusCode}');
-        _logger.e('Error Response: ${response.body}');
-        return null;
-      }
-    } catch (e) {
-      _logger.e('GPT-4o Service Error: $e');
-      _logger.e('Stack trace: ${StackTrace.current}');
       return null;
     }
   }

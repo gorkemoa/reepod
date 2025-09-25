@@ -7,6 +7,7 @@ import 'providers/app_providers.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 import 'services/api_service.dart';
+import 'services/notification_service.dart';
 
 /// Ana uygulama başlangıç noktası
 void main() async {
@@ -15,6 +16,9 @@ void main() async {
 
   // .env dosyasını yükle
   await dotenv.load(fileName: ".env");
+
+  // Bildirim servisini başlat
+  await NotificationService.initialize();
 
   // Sistem UI overlay stilini ayarla
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemUiOverlayStyle);

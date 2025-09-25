@@ -49,5 +49,86 @@
 	<string>Bu uygulama AI ile oluşturulan görselleri galerinize kaydetmek için fotoğraf galerisine erişim gerektirir.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Bu uygulama AI ile oluşturulan görselleri galerinize kaydetmek için fotoğraf galerisine erişim gerektirir.</string>
+	
+	<!-- Notification permissions and settings -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>background-processing</string>
+		<string>remote-notification</string>
+	</array>
+	
+	<!-- Notification usage description -->
+	<key>NSUserNotificationsUsageDescription</key>
+	<string>Bu uygulama görsel üretimi ve düzenleme işlemleri hakkında bildirimler göndermek için izin gerektirir.</string>
+	
+	<!-- Background app refresh -->
+	<key>UIBackgroundRefreshStatusDidChangeNotification</key>
+	<true/>
+	
+	<!-- Notification categories for different types -->
+	<key>UNNotificationCategories</key>
+	<array>
+		<dict>
+			<key>identifier</key>
+			<string>IMAGE_GENERATION</string>
+			<key>actions</key>
+			<array>
+				<dict>
+					<key>identifier</key>
+					<string>VIEW_RESULT</string>
+					<key>title</key>
+					<string>Sonucu Görüntüle</string>
+					<key>options</key>
+					<integer>0</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>identifier</key>
+			<string>IMAGE_EDITING</string>
+			<key>actions</key>
+			<array>
+				<dict>
+					<key>identifier</key>
+					<string>VIEW_RESULT</string>
+					<key>title</key>
+					<string>Sonucu Görüntüle</string>
+					<key>options</key>
+					<integer>0</integer>
+				</dict>
+			</array>
+		</dict>
+	</array>
+	
+	<!-- Notification sound settings -->
+	<key>UILaunchOptionsKey</key>
+	<dict>
+		<key>UIApplicationLaunchOptionsRemoteNotificationKey</key>
+		<true/>
+	</dict>
+	
+	<!-- App Transport Security for API calls -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>generativelanguage.googleapis.com</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSExceptionMinimumTLSVersion</key>
+				<string>TLSv1.0</string>
+			</dict>
+			<key>api.openai.com</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSExceptionMinimumTLSVersion</key>
+				<string>TLSv1.0</string>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>

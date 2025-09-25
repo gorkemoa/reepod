@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../services/openai_service.dart';
 import '../services/gemini_image_service.dart';
 import '../services/image_save_service.dart';
+import '../services/notification_service.dart';
 import '../utils/logger_util.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -29,6 +30,7 @@ class _CreatePageState extends State<CreatePage> {
       'high'; // GPT Image 1 kalite seçimi (high/low/medium)
   String _selectedSize = '1024x1024'; // GPT Image 1 boyut seçimi
   bool _isGenerating = false;
+  bool _isDisposed = false;
   Uint8List? _generatedImage;
   Uint8List? _inputImage;
   String? _inputMimeType;
@@ -59,6 +61,7 @@ class _CreatePageState extends State<CreatePage> {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _promptController.dispose();
     _openAIService.dispose();
     super.dispose();
@@ -104,8 +107,8 @@ class _CreatePageState extends State<CreatePage> {
                     // AI Model Selection
                     _buildModelSection(),
 
-                    // Quality Selection (sadece ChatGPT seçiliyse göster)
-                    if (_selectedModel == 'ChatGPT') ...[
+                    // Quality Selection (sadece ChatGPT seçiliyse ve görsel yüklü değilse göster)
+                    if (_selectedModel == 'ChatGPT' && _inputImage == null) ...[
                       const SizedBox(height: 12),
                       _buildQualitySection(),
                     ],
@@ -119,6 +122,9 @@ class _CreatePageState extends State<CreatePage> {
 
                     // Generated Image
                     if (_generatedImage != null) _buildGeneratedImage(),
+
+                    // Processing message and other works section
+                    if (_isGenerating) _buildProcessingMessage(),
                   ],
                 ),
               ),
@@ -254,6 +260,41 @@ class _CreatePageState extends State<CreatePage> {
 
         const Spacer(),
 
+        // Promptu Geliştir butonu (sadece Gemini seçiliyken)
+        if (_selectedModel == 'Gemini' && _inputImage == null)
+          GestureDetector(
+            onTap: _enhancePrompt,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2D2D2D),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.grey.withOpacity(0.3),
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.edit, color: Colors.white, size: 14),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Promptu Geliştir',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+        if (_selectedModel == 'Gemini' && _inputImage == null)
+          const SizedBox(width: 8),
+
         // Beni Şaşırt butonu
         GestureDetector(
           onTap: _surpriseMe,
@@ -270,7 +311,7 @@ class _CreatePageState extends State<CreatePage> {
                 const Icon(Icons.auto_awesome, color: Colors.white, size: 14),
                 const SizedBox(width: 6),
                 Text(
-                  _selectedModel == 'Gemini' ? 'Geliştir' : 'Beni Şaşırt',
+                  'Beni Şaşırt',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -497,7 +538,7 @@ class _CreatePageState extends State<CreatePage> {
             Expanded(
               child: _buildModelChip(
                 'ChatGPT',
-                'OpenAI GPT Image 1',
+                'GPT Image 1',
                 Icons.psychology,
               ),
             ),
@@ -511,7 +552,31 @@ class _CreatePageState extends State<CreatePage> {
             ),
           ],
         ),
-        if (_selectedModel == 'Gemini')
+        if (_selectedModel == 'ChatGPT')
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.purple.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Colors.purple.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, color: Colors.purple, size: 16),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _inputImage == null
+                        ? 'GPT Image 1 ile yeni görsel oluşturur (text-to-image)'
+                        : 'GPT Image 1 ile görsel düzenleme artık desteklenmiyor. Gemini kullanın.',
+                    style: const TextStyle(color: Colors.purple, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (_selectedModel == 'Gemini')
           Container(
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.all(8),
@@ -520,14 +585,16 @@ class _CreatePageState extends State<CreatePage> {
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: Colors.blue.withOpacity(0.3)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.info_outline, color: Colors.blue, size: 16),
-                SizedBox(width: 6),
+                const Icon(Icons.info_outline, color: Colors.blue, size: 16),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Gemini ile mevcut görselleri düzenleyebilir veya prompt geliştirebilirsiniz',
-                    style: TextStyle(color: Colors.blue, fontSize: 11),
+                    _inputImage == null
+                        ? 'Gemini ile yeni görsel oluşturabilir veya prompt geliştirebilirsiniz'
+                        : 'Gemini ile mevcut görselleri düzenleyebilirsiniz',
+                    style: const TextStyle(color: Colors.blue, fontSize: 11),
                   ),
                 ),
               ],
@@ -838,15 +905,23 @@ class _CreatePageState extends State<CreatePage> {
 
     if (_selectedModel == 'Gemini') {
       if (_inputImage != null) {
-        buttonText = _isGenerating ? 'Düzenleniyor...' : 'AI ile Düzenle';
+        buttonText = _isGenerating ? 'Düzenleniyor...' : 'Gemini ile Düzenle';
         buttonIcon = Icons.auto_fix_high;
       } else {
-        buttonText = _isGenerating ? 'Geliştiriliyor...' : 'Promptu Geliştir';
-        buttonIcon = Icons.edit;
+        buttonText = _isGenerating ? 'Oluşturuluyor...' : 'Gemini ile Oluştur';
+        buttonIcon = Icons.auto_awesome;
       }
     } else {
-      buttonText = _isGenerating ? 'Oluşturuluyor...' : 'Oluştur';
-      buttonIcon = Icons.auto_awesome;
+      // ChatGPT için - sadece text-to-image
+      if (_inputImage != null) {
+        buttonText = 'Görsel Düzenleme Desteklenmiyor';
+        buttonIcon = Icons.block;
+      } else {
+        buttonText = _isGenerating
+            ? 'Oluşturuluyor...'
+            : 'GPT Image 1 ile Oluştur';
+        buttonIcon = Icons.auto_awesome;
+      }
     }
 
     return SizedBox(
@@ -855,14 +930,11 @@ class _CreatePageState extends State<CreatePage> {
       child: ElevatedButton.icon(
         onPressed: _isGenerating
             ? null
+            : (_selectedModel == 'ChatGPT' && _inputImage != null)
+            ? null // ChatGPT ile görsel düzenleme devre dışı
             : () {
-                if (_selectedModel == 'Gemini' && _inputImage == null) {
-                  // Gemini seçili ama görsel yok - prompt geliştirme yap
-                  _surpriseMe();
-                } else {
-                  // Normal generate işlemi
-                  _generateImage();
-                }
+                // Normal generate işlemi
+                _generateImage();
               },
         icon: _isGenerating
             ? const SizedBox(
@@ -883,7 +955,9 @@ class _CreatePageState extends State<CreatePage> {
           ),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF6C5CE7),
+          backgroundColor: (_selectedModel == 'ChatGPT' && _inputImage != null)
+              ? Colors.grey
+              : const Color(0xFF6C5CE7),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
@@ -924,6 +998,158 @@ class _CreatePageState extends State<CreatePage> {
     );
   }
 
+  Widget _buildProcessingMessage() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2D2D2D),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFF6C5CE7).withOpacity(0.3),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          // Ana mesaj
+          Row(
+            children: [
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: Color(0xFF6C5CE7),
+                  strokeWidth: 2,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _selectedModel == 'ChatGPT'
+                      ? 'Görseliniz oluşturuluyor...'
+                      : 'Görseliniz düzenleniyor...',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Alt mesaj
+          Text(
+            'Diğer eserleri görebilirsiniz',
+            style: TextStyle(
+              color: Colors.grey[400],
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Diğer eserler bölümü (örnek görseller)
+          _buildOtherWorksPreview(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOtherWorksPreview() {
+    // Örnek eserler - gerçek uygulamada API'den gelecek
+    final sampleWorks = [
+      {'title': 'Fantastik Şehir', 'style': '3B'},
+      {'title': 'Doğa Manzarası', 'style': 'Gerçekçi'},
+      {'title': 'Anime Karakter', 'style': 'Anime'},
+      {'title': 'Siber Dünya', 'style': 'Siber'},
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Popüler Eserler',
+          style: TextStyle(
+            color: Colors.grey[300],
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 80,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: sampleWorks.length,
+            itemBuilder: (context, index) {
+              final work = sampleWorks[index];
+              return Container(
+                width: 80,
+                margin: const EdgeInsets.only(right: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1A1A1A),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.grey.withOpacity(0.2),
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _getStyleColor(work['style']!),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Icon(
+                        Icons.image,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      work['title']!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Color _getStyleColor(String style) {
+    switch (style) {
+      case 'Gerçekçi':
+        return Colors.brown.shade400;
+      case '3B':
+        return Colors.orange.shade400;
+      case 'Anime':
+        return Colors.green.shade400;
+      case 'Siber':
+        return Colors.blue.shade400;
+      default:
+        return Colors.purple.shade400;
+    }
+  }
+
   Future<void> _saveImage(Uint8List imageData) async {
     try {
       final success = await _imageSaveService.saveToGallery(
@@ -952,6 +1178,8 @@ class _CreatePageState extends State<CreatePage> {
   }
 
   Future<void> _pickImage() async {
+    if (_isDisposed) return;
+
     try {
       final picker = ImagePicker();
       final XFile? file = await picker.pickImage(source: ImageSource.gallery);
@@ -959,7 +1187,7 @@ class _CreatePageState extends State<CreatePage> {
 
       final bytes = await file.readAsBytes();
 
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         setState(() {
           _inputImage = bytes;
           final lower = file.name.toLowerCase();
@@ -978,7 +1206,7 @@ class _CreatePageState extends State<CreatePage> {
       }
     } catch (e) {
       LoggerUtil.error('Image picking error', e);
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Görsel yüklenemedi: $e'),
@@ -990,76 +1218,141 @@ class _CreatePageState extends State<CreatePage> {
   }
 
   Future<void> _generateImage() async {
+    if (_isDisposed) return;
+
     if (_promptController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lütfen bir prompt girin'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lütfen bir prompt girin'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
       return;
     }
 
-    if (mounted) {
+    if (mounted && !_isDisposed) {
       setState(() {
         _isGenerating = true;
       });
     }
 
-    try {
-      LoggerUtil.info(
-        'Generating image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio, size: $_selectedSize, quality: $_selectedQuality',
+    // Bildirim gönder - işlem başladı
+    if (_inputImage != null) {
+      await NotificationService.showImageEditingStarted(
+        model: _selectedModel,
+        prompt: _promptController.text.trim(),
       );
+    } else {
+      await NotificationService.showImageGenerationStarted(
+        model: _selectedModel,
+        prompt: _promptController.text.trim(),
+      );
+    }
+
+    try {
+      if (_inputImage != null) {
+        LoggerUtil.info(
+          'Image-to-image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio',
+        );
+      } else {
+        LoggerUtil.info(
+          'Text-to-image with model: $_selectedModel, aspect ratio: $_selectedAspectRatio, size: $_selectedSize, quality: $_selectedQuality',
+        );
+      }
 
       Uint8List? imageData;
 
       if (_selectedModel == 'ChatGPT') {
-        // OpenAI GPT Image 1 kullan
-        imageData = await _openAIService.generateImage(
-          prompt: _promptController.text.trim(),
-          style: _selectedStyle,
-          size: _selectedSize, // Seçilen boyutu kullan
-          quality: _selectedQuality, // Seçilen kaliteyi kullan
-        );
-      } else if (_selectedModel == 'Gemini') {
-        // Gemini ile görsel düzenleme
-        if (_inputImage == null) {
+        // ChatGPT sadece text-to-image için kullanılır
+        if (_inputImage != null) {
           throw Exception(
-            'Gemini ile görsel oluşturmak için önce bir görsel yüklemelisiniz. Görsel düzenleme modunda çalışır.',
+            'ChatGPT ile görsel düzenleme artık desteklenmiyor. Lütfen Gemini modelini kullanın.',
+          );
+        } else {
+          // GPT Image 1 ile görsel oluşturma
+          imageData = await _openAIService.generateImage(
+            prompt: _promptController.text.trim(),
+            style: _selectedStyle,
+            size: _selectedSize, // Seçilen boyutu kullan
+            quality: _selectedQuality, // Seçilen kaliteyi kullan
           );
         }
-
+      } else if (_selectedModel == 'Gemini') {
         if (_geminiImageService == null) {
           throw Exception(
             'Gemini servisi başlatılamadı. API anahtarını kontrol edin.',
           );
         }
 
-        // Mevcut görseli Gemini ile düzenle
-        imageData = await _geminiImageService!.editImage(
-          imageBytes: _inputImage!,
-          editPrompt:
-              '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
-          inputMimeType: _inputMimeType ?? 'image/jpeg',
-          relaxSafety: true,
-        );
+        if (_inputImage != null) {
+          // Gemini ile görsel düzenleme
+          imageData = await _geminiImageService!.editImage(
+            imageBytes: _inputImage!,
+            editPrompt:
+                '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
+            inputMimeType: _inputMimeType ?? 'image/jpeg',
+            relaxSafety: true,
+          );
+        } else {
+          // Gemini ile görsel üretimi
+          imageData = await _geminiImageService!.generateImage(
+            prompt:
+                '${_selectedStyle} tarzında: ${_promptController.text.trim()}',
+            relaxSafety: true,
+          );
+        }
       }
 
-      if (imageData != null && mounted) {
+      if (imageData != null && mounted && !_isDisposed) {
         setState(() {
           _generatedImage = imageData;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$_selectedModel ile görsel başarıyla oluşturuldu!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        // Başarı bildirimi gönder
+        if (_inputImage != null) {
+          await NotificationService.showImageEditingCompleted(
+            model: _selectedModel,
+            success: true,
+          );
+        } else {
+          await NotificationService.showImageGenerationCompleted(
+            model: _selectedModel,
+            success: true,
+          );
+        }
+
+        if (mounted && !_isDisposed) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$_selectedModel ile görsel başarıyla oluşturuldu!',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
       }
     } catch (e) {
       LoggerUtil.error('Image generation error', e);
-      if (mounted) {
+
+      // Hata bildirimi gönder
+      if (_inputImage != null) {
+        await NotificationService.showImageEditingCompleted(
+          model: _selectedModel,
+          success: false,
+          errorMessage: e.toString(),
+        );
+      } else {
+        await NotificationService.showImageGenerationCompleted(
+          model: _selectedModel,
+          success: false,
+          errorMessage: e.toString(),
+        );
+      }
+
+      if (mounted && !_isDisposed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Hata ($_selectedModel): $e'),
@@ -1068,7 +1361,7 @@ class _CreatePageState extends State<CreatePage> {
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         setState(() {
           _isGenerating = false;
         });
@@ -1077,62 +1370,97 @@ class _CreatePageState extends State<CreatePage> {
   }
 
   void _surpriseMe() async {
-    if (_selectedModel == 'Gemini' && _geminiImageService != null) {
-      // Gemini ile prompt geliştirme
-      try {
-        setState(() {
-          _isGenerating = true;
-        });
+    if (_isDisposed) return;
 
-        final enhancedPrompt = await _enhancePromptWithGemini(
-          _promptController.text.trim(),
-        );
-        if (enhancedPrompt != null) {
-          _promptController.text = enhancedPrompt;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Gemini ile prompt geliştirildi!'),
-              backgroundColor: Color(0xFF6C5CE7),
-            ),
-          );
-        }
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Prompt geliştirme hatası: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      } finally {
-        setState(() {
-          _isGenerating = false;
-        });
-      }
-    } else {
-      // Rastgele prompt seçimi
-      final surprisePrompts = [
-        "A magical underwater city with glowing coral reefs",
-        "A steampunk flying machine soaring through clouds",
-        "A cozy cabin in a snowy forest at twilight",
-        "A futuristic cityscape with neon lights reflecting in rain",
-        "A peaceful meadow with wildflowers and butterflies",
-        "An ancient dragon sleeping on a pile of golden treasure",
-        "A floating island in the sky with waterfalls",
-        "A cyberpunk street market with holographic signs",
-        "A serene Japanese garden with cherry blossoms",
-        "A space station orbiting a colorful nebula",
-      ];
+    // Rastgele prompt seçimi
+    final surprisePrompts = [
+      "Büyülü bir sualtı şehri, parlayan mercan resifleri ile dolu",
+      "Buharlı punk tarzında bulutların arasında süzülen uçan makine",
+      "Alacakaranlıkta karlı ormanda sıcak bir kulübe",
+      "Yağmurda yansıyan neon ışıkları olan fütüristik şehir manzarası",
+      "Vahşi çiçekler ve kelebeklerle dolu huzurlu bir çayır",
+      "Altın hazine yığını üzerinde uyuyan antik bir ejder",
+      "Gökyüzünde şelaleler olan yüzen ada",
+      "Holografik işaretlerle dolu siberpunk sokak pazarı",
+      "Kiraz çiçekleri olan huzurlu bir Japon bahçesi",
+      "Renkli bulutsu yörüngesinde dönen uzay istasyonu",
+      "Gün batımında altın ışıklarla aydınlatılmış dağ manzarası",
+      "Buz kristalleri ve kar taneleri ile süslenmiş kış sarayı",
+      "Tropik ormanda gizli bir şelale ve egzotik kuşlar",
+      "Uzayda yüzen dev kristal şehir",
+      "Ortaçağ kalesi ve etrafında uçan ejderler",
+      "Deniz feneri ve fırtınalı deniz manzarası",
+      "Büyülü ormanda ışık saçan ağaçlar ve periler",
+      "Çöl vahası ve palmiye ağaçları",
+      "Buzul gölü ve etrafında yükselen dağlar",
+      "Gece gökyüzünde dans eden aurora borealis",
+    ];
 
-      final randomPrompt =
-          surprisePrompts[DateTime.now().millisecond % surprisePrompts.length];
-      _promptController.text = randomPrompt;
+    final randomPrompt =
+        surprisePrompts[DateTime.now().millisecond % surprisePrompts.length];
+    _promptController.text = randomPrompt;
 
+    if (mounted && !_isDisposed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Surprise prompt eklendi! Oluşturmaya hazır.'),
           backgroundColor: Color(0xFF6C5CE7),
         ),
       );
+    }
+  }
+
+  Future<void> _enhancePrompt() async {
+    if (_isDisposed) return;
+
+    if (_geminiImageService == null) {
+      if (mounted && !_isDisposed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gemini servisi başlatılamadı'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isGenerating = true;
+        });
+      }
+
+      // Prompt geliştir
+      final enhancedPrompt = await _enhancePromptWithGemini(
+        _promptController.text.trim(),
+      );
+
+      if (enhancedPrompt != null && mounted && !_isDisposed) {
+        _promptController.text = enhancedPrompt;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Prompt başarıyla geliştirildi!'),
+            backgroundColor: Color(0xFF6C5CE7),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted && !_isDisposed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Prompt geliştirme hatası: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _isGenerating = false;
+        });
+      }
     }
   }
 
@@ -1146,10 +1474,10 @@ class _CreatePageState extends State<CreatePage> {
       // Burada normalde Gemini text API'sini çağırırdık
       // Şimdilik basit bir geliştirme yapalım
       if (originalPrompt.isEmpty) {
-        return "A detailed, high-quality digital artwork with vibrant colors and professional composition";
+        return "Detaylı, yüksek kaliteli dijital sanat eseri, canlı renkler ve profesyonel kompozisyon ile";
       }
 
-      return "$originalPrompt, highly detailed, professional digital art, vibrant colors, perfect lighting, masterpiece quality";
+      return "$originalPrompt, yüksek detaylı, profesyonel dijital sanat, canlı renkler, mükemmel ışıklandırma, başyapıt kalitesinde";
     } catch (e) {
       LoggerUtil.error('Prompt enhancement error', e);
       return null;

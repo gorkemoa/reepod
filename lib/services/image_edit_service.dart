@@ -1,53 +1,15 @@
 import 'dart:typed_data';
 import 'package:logger/logger.dart';
-import 'openai_service.dart';
 import 'gemini_image_service.dart';
 import '../utils/logger_util.dart';
 
 /// Resim düzenleme servisi
-/// GPT-4o ve Gemini modellerini kullanarak resim düzenleme işlemlerini yönetir
+/// Sadece Gemini modelini kullanarak resim düzenleme işlemlerini yönetir
 class ImageEditService {
   static final Logger _logger = Logger();
 
-  final OpenAIService _openAIService = OpenAIService();
   final GeminiImageService _geminiImageService =
       GeminiImageService.fromConfig();
-
-  /// GPT-4o ile resim düzenleme
-  /// [imageBytes] - Düzenlenecek resim
-  /// [editPrompt] - Düzenleme açıklaması
-  /// [maskBytes] - Maskeleme için resim (opsiyonel)
-  Future<Uint8List?> editImageWithGPT4o({
-    required Uint8List imageBytes,
-    required String editPrompt,
-    Uint8List? maskBytes,
-  }) async {
-    try {
-      _logger.i('=== GPT-4o ile Resim Düzenleme Başlatıldı ===');
-      _logger.i('Düzenleme Prompt: $editPrompt');
-      _logger.i('Resim Boyutu: ${imageBytes.length} bytes');
-      _logger.i('Maske Kullanılıyor: ${maskBytes != null}');
-
-      final result = await _openAIService.editImage(
-        imageBytes: imageBytes,
-        prompt: editPrompt,
-        maskBytes: maskBytes,
-      );
-
-      if (result != null) {
-        _logger.i('GPT-4o ile resim düzenleme başarılı');
-        _logger.i('Düzenlenmiş resim boyutu: ${result.length} bytes');
-      } else {
-        _logger.e('GPT-4o ile resim düzenleme başarısız');
-      }
-
-      return result;
-    } catch (e) {
-      _logger.e('GPT-4o resim düzenleme hatası: $e');
-      LoggerUtil.error('GPT-4o resim düzenleme hatası', e);
-      return null;
-    }
-  }
 
   /// Gemini ile resim düzenleme
   /// [imageBytes] - Düzenlenecek resim
@@ -80,7 +42,7 @@ class ImageEditService {
 
   /// Mevcut düzenleme modellerini döndürür
   static List<String> getAvailableModels() {
-    return ['GPT-4o', 'Gemini'];
+    return ['Gemini'];
   }
 
   /// Düzenleme önerilerini döndürür
@@ -101,6 +63,6 @@ class ImageEditService {
 
   /// Servisi temizle
   void dispose() {
-    _openAIService.dispose();
+    // Gemini servisi dispose metodu yok, gerekirse eklenebilir
   }
 }
