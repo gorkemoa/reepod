@@ -49,7 +49,8 @@ class LoggerUtil {
 
   /// API yanıtları için özel log
   static void apiResponse(String endpoint, int statusCode, {dynamic response}) {
-    if (statusCode >= 200 && statusCode < 300) {
+    // 2xx ve özel durum 410 (Gone) başarı olarak kabul
+    if ((statusCode >= 200 && statusCode < 300) || statusCode == 410) {
       _logger.i('API Response: $endpoint - $statusCode', error: response);
     } else {
       _logger.e('API Error: $endpoint - $statusCode', error: response);

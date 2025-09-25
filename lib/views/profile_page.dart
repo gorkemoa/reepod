@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/card_view_model.dart';
 import '../theme/app_colors.dart';
+import '../services/auth_service.dart';
+import '../services/cache_service.dart';
+import '../routes/app_routes.dart';
+import '../utils/logger_util.dart';
 
 /// Netflix tarzı profil sayfası
 class ProfilePage extends StatelessWidget {
@@ -27,6 +31,11 @@ class ProfilePage extends StatelessWidget {
               // Ayarlar menüsü
               _buildNetflixSettingsSection(context, cardViewModel),
 
+              const SizedBox(height: 24),
+
+              // Profil Ayarları
+              _buildProfileSettingsSection(context),
+
               const SizedBox(height: 100), // FAB için boşluk
             ],
           ),
@@ -34,6 +43,180 @@ class ProfilePage extends StatelessWidget {
       },
     );
   }
+
+  Widget _buildProfileSettingsSection(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '👤 Profil Ayarları',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.grey[900],
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                _buildSettingsItem(
+                  icon: Icons.lock_outline,
+                  title: 'Şifreyi Güncelle',
+                  subtitle: 'Yeni şifre belirle',
+                  onTap: () => _showUpdatePasswordDialog(context),
+                ),
+                const Divider(color: Colors.grey, height: 1),
+                // Kodu tekrar gönder kaldırıldı
+                _buildSettingsItem(
+                  icon: Icons.logout,
+                  title: 'Çıkış Yap',
+                  subtitle: 'Hesaptan güvenle çıkış yap',
+                  onTap: () async {
+                    final ok = await CacheService.clearAuth();
+                    LoggerUtil.info('Logout token clear: $ok');
+                    AppRoutes.goLogin(context);
+                  },
+                  isDestructive: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showUpdatePasswordDialog(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
+    final passCtrl = TextEditingController();
+    final passAgainCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Şifreyi Güncelle'),
+        content: Form(
+          key: formKey,
+          child: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Pass token UI'dan kaldırıldı, SharedPreferences'ten alınacak
+                TextFormField(
+                  controller: passCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Yeni Şifre',
+                    hintText: 'En az 6 karakter',
+                  ),
+                  validator: (v) {
+                    final value = v ?? '';
+                    if (value.isEmpty) return 'Şifre zorunlu';
+                    if (value.length < 6) return 'En az 6 karakter';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: passAgainCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Yeni Şifre (Tekrar)',
+                  ),
+                  validator: (v) {
+                    final value = v ?? '';
+                    if (value != passCtrl.text) return 'Şifreler eşleşmiyor';
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              try {
+                // passToken = userToken
+                final passToken = await CacheService.getAuthToken();
+                if (passToken == null || passToken.isEmpty) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Geçersiz/eksik kullanıcı anahtarı'),
+                      ),
+                    );
+                  }
+                  return;
+                }
+                final res = await AuthService.updatePassword(
+                  passToken: passToken,
+                  password: passCtrl.text,
+                  passwordAgain: passAgainCtrl.text,
+                );
+                final success = (res['success'] == true);
+                if (success) {
+                  LoggerUtil.info('Şifre güncelleme başarılı');
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          (res['message'] ?? 'Şifre başarıyla güncellendi.')
+                              .toString(),
+                        ),
+                      ),
+                    );
+                  }
+                } else {
+                  final message =
+                      (res['message'] ?? res['error'] ?? 'İşlem başarısız')
+                          .toString();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(message)));
+                  }
+                }
+              } on AuthException catch (e) {
+                LoggerUtil.error('Şifre güncelleme hata: ${e.message}');
+                if (context.mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(e.message)));
+                }
+              } catch (e) {
+                LoggerUtil.error('Şifre güncelleme beklenmedik hata: $e');
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Beklenmedik hata')),
+                  );
+                }
+              }
+            },
+            child: const Text('Güncelle'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // _showAgainSendCodeDialog kaldırıldı
 
   Widget _buildNetflixProfileHeader(CardViewModel cardViewModel) {
     return Container(

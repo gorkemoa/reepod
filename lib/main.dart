@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'providers/app_providers.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
+import 'services/api_service.dart';
 
 /// Ana uygulama başlangıç noktası
 void main() async {
@@ -26,6 +27,13 @@ void main() async {
 
   // Uygulamayı başlat
   runApp(const ReePodApp());
+
+  // 403 durumlarında login'e yönlendir (global)
+  ApiService.onForbidden = () {
+    try {
+      AppRoutes.goLoginGlobal();
+    } catch (_) {}
+  };
 }
 
 /// Ana uygulama widget'ı

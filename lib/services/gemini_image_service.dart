@@ -48,6 +48,7 @@ class GeminiImageService {
     int? height,
     double? temperature,
     Map<String, dynamic>? extraConfig,
+    bool relaxSafety = true,
   }) async {
     try {
       _logger.i('Gemini görsel üretimi başlatılıyor: $prompt');
@@ -71,6 +72,22 @@ class GeminiImageService {
           if (temperature != null) 'temperature': temperature,
           ...?extraConfig,
         },
+        if (relaxSafety)
+          'safetySettings': [
+            {
+              'category': 'HARM_CATEGORY_HATE_SPEECH',
+              'threshold': 'BLOCK_NONE',
+            },
+            {'category': 'HARM_CATEGORY_HARASSMENT', 'threshold': 'BLOCK_NONE'},
+            {
+              'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+              'threshold': 'BLOCK_NONE',
+            },
+            {
+              'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+              'threshold': 'BLOCK_NONE',
+            },
+          ],
       };
 
       final response = await _postJson(
@@ -106,6 +123,7 @@ class GeminiImageService {
     String inputMimeType = 'image/jpeg',
     double? temperature,
     Map<String, dynamic>? extraConfig,
+    bool relaxSafety = true,
   }) async {
     try {
       _logger.i('Gemini görsel düzenleme başlatılıyor: $instruction');
@@ -128,6 +146,22 @@ class GeminiImageService {
           if (temperature != null) 'temperature': temperature,
           ...?extraConfig,
         },
+        if (relaxSafety)
+          'safetySettings': [
+            {
+              'category': 'HARM_CATEGORY_HATE_SPEECH',
+              'threshold': 'BLOCK_NONE',
+            },
+            {'category': 'HARM_CATEGORY_HARASSMENT', 'threshold': 'BLOCK_NONE'},
+            {
+              'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+              'threshold': 'BLOCK_NONE',
+            },
+            {
+              'category': 'HARM_CATEGORY_DANGEROUS_CONTENT',
+              'threshold': 'BLOCK_NONE',
+            },
+          ],
       };
 
       final response = await _postJson(

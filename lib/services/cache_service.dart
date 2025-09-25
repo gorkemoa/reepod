@@ -8,6 +8,8 @@ class CacheService {
   static const String _cardsKey = 'cached_cards';
   static const String _userPrefsKey = 'user_preferences';
   static const String _lastUpdateKey = 'last_update';
+  static const String _authTokenKey = 'auth_token';
+  static const String _passTokenKey = 'pass_token';
 
   /// SharedPreferences instance'ını döndürür
   static Future<SharedPreferences> get _prefs async {
@@ -29,6 +31,76 @@ class CacheService {
       return success;
     } catch (e) {
       LoggerUtil.error('Kartlar kaydedilirken hata oluştu', e);
+      return false;
+    }
+  }
+
+  /// Pass token kaydet (şifre sıfırlama için)
+  static Future<bool> savePassToken(String token) async {
+    try {
+      final prefs = await _prefs;
+      final success = await prefs.setString(_passTokenKey, token);
+      LoggerUtil.cache('Pass token saved', data: {'success': success});
+      return success;
+    } catch (e) {
+      LoggerUtil.error('Pass token kaydedilirken hata oluştu', e);
+      return false;
+    }
+  }
+
+  /// Pass token getir
+  static Future<String?> getPassToken() async {
+    try {
+      final prefs = await _prefs;
+      return prefs.getString(_passTokenKey);
+    } catch (e) {
+      LoggerUtil.error('Pass token alınırken hata oluştu', e);
+      return null;
+    }
+  }
+
+  /// Pass token temizle
+  static Future<bool> clearPassToken() async {
+    try {
+      final prefs = await _prefs;
+      return await prefs.remove(_passTokenKey);
+    } catch (e) {
+      LoggerUtil.error('Pass token temizlenirken hata oluştu', e);
+      return false;
+    }
+  }
+
+  /// Auth token kaydet
+  static Future<bool> saveAuthToken(String token) async {
+    try {
+      final prefs = await _prefs;
+      final success = await prefs.setString(_authTokenKey, token);
+      LoggerUtil.cache('Auth token saved', data: {'success': success});
+      return success;
+    } catch (e) {
+      LoggerUtil.error('Auth token kaydedilirken hata oluştu', e);
+      return false;
+    }
+  }
+
+  /// Auth token getir
+  static Future<String?> getAuthToken() async {
+    try {
+      final prefs = await _prefs;
+      return prefs.getString(_authTokenKey);
+    } catch (e) {
+      LoggerUtil.error('Auth token alınırken hata oluştu', e);
+      return null;
+    }
+  }
+
+  /// Auth bilgilerinin tamamını temizle
+  static Future<bool> clearAuth() async {
+    try {
+      final prefs = await _prefs;
+      return await prefs.remove(_authTokenKey);
+    } catch (e) {
+      LoggerUtil.error('Auth temizlenirken hata oluştu', e);
       return false;
     }
   }

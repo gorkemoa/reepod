@@ -27,6 +27,27 @@ class ApiConfig {
 
   // API Base URLs
   static const String openaiBaseUrl = 'https://api.openai.com/v1';
+  static String get takaslyBaseUrl {
+    final url = dotenv.env['TAKASLY_BASE_URL'] ?? 'https://api.takasly.tr/';
+    return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+  }
+
+  // Takasly Basic Auth
+  static String get takaslyBasicUser {
+    final user = dotenv.env['TAKASLY_BASIC_USER'];
+    if (user == null || user.isEmpty) {
+      throw Exception('TAKASLY_BASIC_USER not found in .env');
+    }
+    return user;
+  }
+
+  static String get takaslyBasicPass {
+    final pass = dotenv.env['TAKASLY_BASIC_PASS'];
+    if (pass == null || pass.isEmpty) {
+      throw Exception('TAKASLY_BASIC_PASS not found in .env');
+    }
+    return pass;
+  }
 
   // OpenAI Model configurations
   static const String defaultImageModel = 'dall-e-3';

@@ -10,6 +10,9 @@ class ApiService {
     'Accept': 'application/json',
   };
 
+  /// 403 durumunda çağrılacak global callback (örn. login'e yönlendirme)
+  static void Function()? onForbidden;
+
   /// GET isteği yapar
   static Future<Map<String, dynamic>> get(
     String url, {
@@ -17,10 +20,7 @@ class ApiService {
   }) async {
     try {
       final response = await http
-          .get(
-            Uri.parse(url),
-            headers: {..._defaultHeaders, ...?headers},
-          )
+          .get(Uri.parse(url), headers: {..._defaultHeaders, ...?headers})
           .timeout(_timeout);
 
       return _handleResponse(response);
@@ -106,11 +106,26 @@ class ApiService {
   static Map<String, dynamic> _handleResponse(http.Response response) {
     final statusCode = response.statusCode;
 
+    // 2xx başarı durumları
     if (statusCode >= 200 && statusCode < 300) {
       try {
         return json.decode(response.body) as Map<String, dynamic>;
       } catch (e) {
         throw const ApiException('Geçersiz JSON yanıtı alındı');
+      }
+    }
+
+    // Özel durum: 410 (Gone) – my-custom-rules.mdc gereği başarılı kabul edilir
+    if (statusCode == 410) {
+      try {
+        return json.decode(response.body) as Map<String, dynamic>;
+      } catch (e) {
+        return <String, dynamic>{
+          'error': false,
+          'success': true,
+          'success_message':
+              'İşlem başarılı (410) fakat yanıt gövdesi çözümlenemedi.',
+        };
       }
     }
 
@@ -125,6 +140,9 @@ class ApiService {
         break;
       case 403:
         errorMessage = 'Erişim engellendi';
+        try {
+          onForbidden?.call();
+        } catch (_) {}
         break;
       case 404:
         errorMessage = 'Kaynak bulunamadı';
@@ -134,6 +152,9 @@ class ApiService {
         break;
       case 500:
         errorMessage = 'Sunucu hatası';
+        break;
+      case 417:
+        errorMessage = 'Beklenti başarısız (417)';
         break;
       default:
         errorMessage = 'HTTP Hatası: $statusCode';
@@ -165,4 +186,3 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException: $message';
 }
-

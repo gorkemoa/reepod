@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/card_view_model.dart';
+import '../viewmodels/auth_view_model.dart';
 
 /// Uygulama genelinde kullanılacak provider yapılandırması
 class AppProviders {
   AppProviders._();
 
   /// Tüm provider'ları içeren MultiProvider widget'ı döndürür
-  static Widget wrapWithProviders({
-    required Widget child,
-  }) {
-    return MultiProvider(
-      providers: _getProviders(),
-      child: child,
-    );
+  static Widget wrapWithProviders({required Widget child}) {
+    return MultiProvider(providers: _getProviders(), child: child);
   }
 
   /// Provider listesini döndürür
@@ -24,7 +20,12 @@ class AppProviders {
         create: (context) => CardViewModel(),
         lazy: false, // Uygulama başlarken oluştur
       ),
-      
+      // AuthViewModel provider'ı
+      ChangeNotifierProvider<AuthViewModel>(
+        create: (context) => AuthViewModel(),
+        lazy: true,
+      ),
+
       // Gelecekte eklenecek diğer ViewModeller
       /*
       ChangeNotifierProvider<UserViewModel>(
@@ -65,10 +66,10 @@ class AppProviders {
 extension ProviderExtensions on BuildContext {
   /// CardViewModel'i döndürür
   CardViewModel get cardViewModel => read<CardViewModel>();
-  
+
   /// CardViewModel'i dinler
   CardViewModel get watchCardViewModel => watch<CardViewModel>();
-  
+
   // Gelecekte eklenecek diğer ViewModeller için extension'lar
   /*
   UserViewModel get userViewModel => read<UserViewModel>();
@@ -113,9 +114,8 @@ class ProviderHelper {
       // CardViewModel'i başlat
       final cardViewModel = context.read<CardViewModel>();
       await cardViewModel.loadCards();
-      
+
       // Diğer ViewModeller için de initialization işlemleri
-      
     } catch (e) {
       debugPrint('Provider initialization error: $e');
     }
@@ -128,9 +128,8 @@ class ProviderHelper {
         final cardViewModel = context.read<CardViewModel>();
         debugPrint('CardViewModel State: ${cardViewModel.debugViewState}');
         debugPrint('Cards Count: ${cardViewModel.cardCount}');
-        
+
         // Diğer ViewModeller için de log işlemleri
-        
       } catch (e) {
         debugPrint('Provider logging error: $e');
       }
@@ -192,4 +191,3 @@ bool get kDebugMode {
   assert(inDebugMode = true);
   return inDebugMode;
 }
-
